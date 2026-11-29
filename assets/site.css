@@ -305,10 +305,12 @@ footer { background: var(--night-deep); color: var(--on-night-soft); padding-blo
   .nav { display: none; }
   .menu-btn { display: grid; }
   .mobile-nav { display: none; background: var(--night); border-top: 1px solid color-mix(in srgb, var(--on-night) 10%, transparent); }
-  .mobile-nav.open { display: block; }
+  .mobile-nav.open { display: block; max-height: calc(100vh - 68px); overflow-y: auto; }
+  .mobile-nav .wrap { display: block; height: auto; padding-block: 4px 22px; }
   .mobile-nav ul { list-style: none; margin: 0; padding: 10px 0 22px; display: grid; }
   .mobile-nav a { display: block; text-decoration: none; color: var(--on-night); font-family: var(--head); font-weight: 700; font-size: 1.3rem; padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--on-night) 8%, transparent); }
   .mobile-nav a[aria-current="page"] { color: var(--glow); }
+  .mobile-nav a.btn { display: flex; padding: 15px 24px; }
   .mobile-nav .btn { margin-top: 18px; width: 100%; font-family: var(--body); font-size: 16px; color: var(--glow-ink); border-bottom: 0; }
   .flow { grid-template-columns: minmax(0, 1fr); }
   .flow .arrow { transform: rotate(90deg); justify-self: center; }
@@ -366,3 +368,13 @@ footer { background: var(--night-deep); color: var(--on-night-soft); padding-blo
 .unlock { display: none; }
 .unlocked .unlock { display: grid; }
 .unlocked .locked-only { display: none; }
+
+/* The walk: a quiet "next" link closing each page */
+.walk { background: var(--paper); border-top: 1px solid var(--line); }
+.walk .wrap { padding-block: 40px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.walk a { text-decoration: none; display: grid; gap: 4px; }
+.walk .k { font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.walk .t { font-family: var(--head); font-weight: 800; font-size: clamp(1.4rem, 3vw, 2rem); }
+.walk .t .arrow { color: var(--glow); transition: transform .2s ease; display: inline-block; }
+.walk a:hover .t .arrow { transform: translateX(5px); }
+.foot-grid { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
