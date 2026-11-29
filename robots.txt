@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://luciole-studio-ottawa.github.io/sitemap.xml
