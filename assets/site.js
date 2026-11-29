@@ -111,3 +111,39 @@
     if (reduce) draw(); else requestAnimationFrame(step);
   });
 })();
+
+// Firefly hunt: five golden fireflies hide across the site. Catch them all to unlock the VIP Club founding spot.
+(function () {
+  var TOTAL = 5, KEY = "luciole-fireflies";
+  var fr = function () { return document.documentElement.getAttribute("data-lang") === "fr"; };
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }
+  function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
+  var caught = load();
+  var toast;
+  function say(html) {
+    if (!toast) { toast = document.createElement("div"); toast.className = "toast"; toast.setAttribute("role", "status"); document.body.appendChild(toast); }
+    toast.innerHTML = html; toast.classList.add("show");
+    clearTimeout(say.t); say.t = setTimeout(function () { toast.classList.remove("show"); }, 4200);
+  }
+  document.querySelectorAll(".ff").forEach(function (b) {
+    var id = b.getAttribute("data-ff");
+    if (caught.indexOf(id) > -1) { b.remove(); return; }
+    b.setAttribute("aria-label", "A hidden firefly / Une luciole cachée");
+    b.addEventListener("click", function () {
+      if (caught.indexOf(id) === -1) caught.push(id);
+      save(caught); b.classList.add("caught");
+      var n = caught.length;
+      if (n >= TOTAL) say(fr() ? "Les 5 lucioles sont à vous! <a href='club.html'>Réclamez votre place →</a>" : "All 5 fireflies caught! <a href='club.html'>Claim your spot →</a>");
+      else say(fr() ? "Luciole attrapée! " + n + " sur " + TOTAL + ". <a href='club.html'>Pourquoi?</a>" : "Firefly caught! " + n + " of " + TOTAL + ". <a href='club.html'>What's this?</a>");
+      setTimeout(function () { b.remove(); }, 1000);
+    });
+  });
+  // Club page progress
+  var jar = document.querySelector(".jar");
+  if (jar) {
+    jar.querySelectorAll("span").forEach(function (s, i) { if (i < caught.length) s.classList.add("on"); });
+    var c = document.querySelector(".count"); if (c) c.textContent = caught.length + " / " + TOTAL;
+    document.querySelectorAll(".hints li").forEach(function (li) { if (caught.indexOf(li.dataset.ff) > -1) li.classList.add("on"); });
+    if (caught.length >= TOTAL) document.body.classList.add("unlocked");
+  }
+})();
