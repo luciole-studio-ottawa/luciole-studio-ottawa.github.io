@@ -4,7 +4,9 @@
   var CONTACT = {
     email: "mn.belkessam@yahoo.com",
     phone: "+1 613-301-1271",
-    formUrl: "https://tally.so/r/EqK01X"
+    formUrl: "https://tally.so/r/GelkpZ",      // free demo (short, 2 minutes)
+    gardenUrl: "https://tally.so/r/xVYgD5",    // The Night Garden booking
+    vipUrl: "https://tally.so/r/EqWAl4"        // VIP Club founding members
   };
   // --------------------------------------------------
 
@@ -37,7 +39,8 @@
   // Form links: any element with data-form gets the Tally URL, with the package if given
   document.querySelectorAll("[data-form]").forEach(function (a) {
     var p = a.getAttribute("data-form");
-    a.href = CONTACT.formUrl + (p ? "?package=" + encodeURIComponent(p) : "");
+    var base = /^Night Garden/.test(p) ? CONTACT.gardenUrl : /^VIP/.test(p) ? CONTACT.vipUrl : CONTACT.formUrl;
+    a.href = base + (p ? "?package=" + encodeURIComponent(p) : "");
     a.target = "_blank"; a.rel = "noopener";
   });
 
