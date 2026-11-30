@@ -4,7 +4,10 @@
   var CONTACT = {
     email: "mn.belkessam@yahoo.com",
     phone: "+1 613-301-1271",
-    formUrl: "https://tally.so/r/GelkpZ",      // free demo (short, 2 minutes)
+    // The intake form the pipeline reads (config.yaml tally.demo_form_id).
+    // Do not point this at another form without updating config.yaml too,
+    // or demo requests arrive that the pipeline cannot process.
+    formUrl: "https://tally.so/r/EqK01X",      // demo request (full intake)
     gardenUrl: "https://tally.so/r/xVYgD5",    // The Night Garden booking
     vipUrl: "https://tally.so/r/EqWAl4"        // VIP Club founding members
   };
