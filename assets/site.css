@@ -378,3 +378,7 @@ footer { background: var(--night-deep); color: var(--on-night-soft); padding-blo
 .walk .t .arrow { color: var(--glow); transition: transform .2s ease; display: inline-block; }
 .walk a:hover .t .arrow { transform: translateX(5px); }
 .foot-grid { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
+
+/* commitment price under a package card price on the homepage */
+.mini-plans .card .fine { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+.mini-plans .card .fine b { color: var(--glow); font-weight: 600; }
