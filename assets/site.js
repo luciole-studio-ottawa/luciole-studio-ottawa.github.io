@@ -4,10 +4,18 @@
   var CONTACT = {
     email: "mn.belkessam@yahoo.com",
     phone: "+1 613-301-1271",
-    // The intake form the pipeline reads (config.yaml tally.demo_form_id).
-    // Do not point this at another form without updating config.yaml too,
-    // or demo requests arrive that the pipeline cannot process.
-    formUrl: "https://tally.so/r/EqK01X",      // demo request (full intake)
+    // The intake form the pipeline reads. English and French are separate
+    // Tally forms asking the same questions, because Tally only translates
+    // its own system text and never question titles. A visitor is sent to
+    // the one matching the language they are reading.
+    // Keep in step with config.yaml:
+    //   en -> tally.demo_form_id     fr -> tally.fr_demo_form_id
+    // Point either at another form and demo requests arrive that the
+    // pipeline cannot process.
+    formUrl: {
+      en: "https://tally.so/r/EqK01X",         // Demo request
+      fr: "https://tally.so/r/dbdoXN"          // Demande de demo
+    },
     gardenUrl: "https://tally.so/r/xVYgD5",    // The Night Garden booking
     vipUrl: "https://tally.so/r/EqWAl4"        // VIP Club founding members
   };
@@ -26,6 +34,9 @@
       b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
     });
     try { localStorage.setItem("luciole-lang", lang); } catch (e) {}
+    // Function declaration, so it is hoisted and safe to call from the
+    // setLang() that runs before applyFormLinks appears below.
+    applyFormLinks();
   }
   document.querySelectorAll(".lang button").forEach(function (b) {
     b.addEventListener("click", function () { setLang(b.dataset.lang); });
@@ -39,13 +50,27 @@
     mb.setAttribute("aria-expanded", String(open));
   });
 
-  // Form links: any element with data-form gets the Tally URL, with the package if given
-  document.querySelectorAll("[data-form]").forEach(function (a) {
-    var p = a.getAttribute("data-form");
-    var base = /^Night Garden/.test(p) ? CONTACT.gardenUrl : /^VIP/.test(p) ? CONTACT.vipUrl : CONTACT.formUrl;
-    a.href = base + (p ? "?package=" + encodeURIComponent(p) : "");
-    a.target = "_blank"; a.rel = "noopener";
-  });
+  // Form links: any element with data-form gets the Tally URL, with the
+  // package if given.
+  //
+  // This runs again on every language change, not just at load. The intake
+  // form is a different Tally form per language and these hrefs are written
+  // here rather than in the HTML, so a visitor who lands in English and then
+  // switches to French would otherwise still be sent to the English form.
+  // The Night Garden and VIP Club forms are still bilingual, so they have one
+  // URL each whatever the language.
+  function applyFormLinks() {
+    var lang = root.getAttribute("data-lang") === "fr" ? "fr" : "en";
+    document.querySelectorAll("[data-form]").forEach(function (a) {
+      var p = a.getAttribute("data-form");
+      var base = /^Night Garden/.test(p) ? CONTACT.gardenUrl
+               : /^VIP/.test(p) ? CONTACT.vipUrl
+               : CONTACT.formUrl[lang];
+      a.href = base + (p ? "?package=" + encodeURIComponent(p) : "");
+      a.target = "_blank"; a.rel = "noopener";
+    });
+  }
+  applyFormLinks();
 
   // Contact values
   document.querySelectorAll("[data-contact]").forEach(function (el) {
