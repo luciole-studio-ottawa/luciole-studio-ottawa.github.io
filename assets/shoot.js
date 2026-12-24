@@ -109,7 +109,8 @@
     }
     mid /= mn; edge /= en; diff = prev ? diff / 3072 : 99; prev = g;
     var s = shot(), light = true, angle = true, still = diff < 7, msg = null;
-    if (mid < 42) { light = false; msg = ["More light. Move closer to a window.", "Plus de lumière. Approchez d'une fenêtre."]; }
+    // phones brighten a dim room by themselves, so a dim middle in a dim frame counts as too dark
+    if (mid < 42 || (mid < 66 && (mid * mn + edge * en) / 3072 < 100)) { light = false; msg = ["More light. Move closer to a window.", "Plus de lumière. Approchez d'une fenêtre."]; }
     else if (edge - mid > 70) { light = false; msg = ["The light is behind it. Walk around.", "La lumière est derrière. Faites le tour."]; }
     else if (hot / mn > .3) { light = false; msg = ["Too bright. Turn away from the light.", "Trop de lumière. Tournez-vous un peu."]; }
     if (tilt && s[2] != null) {
@@ -130,15 +131,43 @@
     c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
     return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("encode")); }, "image/jpeg", .92); });
   }
+  // How crisp the middle of the frame is, 0 to 1, whatever the subject's colours
+  var sc = document.createElement("canvas"), sx = sc.getContext("2d", { willReadFrequently: true });
+  function crisp(src, w, h) {
+    var W = 252, H = Math.round(W * (h * .56) / (w * .7)), i, x, y, v; sc.width = W; sc.height = H;
+    sx.drawImage(src, w * .15, h * .22, w * .7, h * .56, 0, 0, W, H);
+    var d = sx.getImageData(0, 0, W, H).data, n = W * H, g = new Float32Array(n), b = new Float32Array(n), all = new Uint32Array(256), ed = new Uint32Array(256), tot = 0;
+    for (i = 0; i < n; i++) { g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; all[g[i] | 0]++; }
+    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) { i = y * W + x; b[i] = (g[i - W - 1] + g[i - W] + g[i - W + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + W - 1] + g[i + W] + g[i + W + 1]) / 9; }
+    for (y = 2; y < H - 2; y++) for (x = 2; x < W - 2; x++) { i = y * W + x; v = Math.max(Math.abs(b[i + 1] - b[i - 1]), Math.abs(b[i + W] - b[i - W])); ed[Math.min(255, v | 0)]++; tot++; }
+    var q = function (a, t, f) { for (var k = 0, c = 0; k < 256; k++) { c += a[k]; if (c >= t * f) return k; } return 255; };
+    var range = q(all, n, .99) - q(all, n, .01);
+    return range < 40 ? 1 : q(ed, tot, .995) / range; // a plain wall cannot be judged
+  }
+  // Four frames in a third of a second, keep the sharpest
+  function burst() {
+    var w = video.videoWidth, h = video.videoHeight, best = null, top = -1, n = 0;
+    return new Promise(function (ok) {
+      (function one() {
+        var c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(video, 0, 0);
+        var v = crisp(c, w, h); if (v > top) { top = v; best = c; }
+        if (++n < 4) setTimeout(one, 90); else ok({ c: best, crisp: top });
+      })();
+    });
+  }
   var taken = null;
   function snap() {
     if (state !== "live" || !video.videoWidth) return; state = "busy";
     var q = look.last || {}; cam.classList.add("flash"); setTimeout(function () { cam.classList.remove("flash"); }, 180); if (navigator.vibrate) navigator.vibrate(30);
-    toJpeg(video, video.videoWidth, video.videoHeight).then(function (b) {
+    var soft = false;
+    burst().then(function (f) { soft = f.crisp < .34; return toJpeg(f.c, f.c.width, f.c.height); }).then(function (b) {
+      if (state !== "busy" || !stream) return;
       taken = b; if (snap.url) URL.revokeObjectURL(snap.url); $("still").src = snap.url = URL.createObjectURL(b);
       state = "review"; $("deck").hidden = true; $("review").hidden = false;
-      $("verdict").textContent = q.light === false ? L(["A little more light would help.", "Un peu plus de lumière aiderait."]) : q.still === false ? L(["You moved. One more take?", "Ça a bougé. Une autre prise?"]) : L(["S" + (cur + 1) + " clear.", "P" + (cur + 1) + " validé."]);
-      $("keep").focus({ preventScroll: true });
+      $("verdict").textContent = q.light === false ? L(["A little more light would help.", "Un peu plus de lumière aiderait."]) : q.still === false ? L(["You moved. One more take?", "Ça a bougé. Une autre prise?"]) : soft ? L(["A little soft. One more take?", "Un peu flou. Une autre prise?"]) : L(["S" + (cur + 1) + " clear.", "P" + (cur + 1) + " validé."]);
+      var bad = q.light === false || q.still === false || soft; // point to the better button
+      $("again").classList.toggle("line", !bad); $("keep").classList.toggle("line", bad);
+      $(bad ? "again" : "keep").focus({ preventScroll: true });
     }).catch(function () { roll(); });
   }
   function advance() { if (single) { single = false; return wrapUp(); } var n = cur + 1; while (n < 5 && photos[n]) n++; if (n > 4) return wrapUp(); cur = n; brief(); }
