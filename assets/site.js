@@ -10,11 +10,11 @@
     // the one matching the language they are reading.
     // Keep in step with config.yaml:
     //   en -> tally.demo_form_id     fr -> tally.fr_demo_form_id
-    // Point either at another form and demo requests arrive that the
+    // Point either at another form and requests arrive that the
     // pipeline cannot process.
     formUrl: {
-      en: "https://tally.so/r/EqK01X",         // Demo request
-      fr: "https://tally.so/r/dbdoXN"          // Demande de demo
+      en: "https://tally.so/r/Qo0jy7",         // Let's make your ad
+      fr: "https://tally.so/r/9Nlx5Q"          // Creons votre pub
     },
     gardenUrl: "https://tally.so/r/xVYgD5",    // The Night Garden booking
     vipUrl: "https://tally.so/r/EqWAl4"        // VIP Club founding members
@@ -59,10 +59,20 @@
   // switches to French would otherwise still be sent to the English form.
   // The Night Garden and VIP Club forms are still bilingual, so they have one
   // URL each whatever the language.
+  function chosenPackage() {
+    return { "#spark": "Spark", "#glow": "Glow", "#grand-moment": "Grand Moment" }[location.hash] || root.getAttribute("data-package") || "";
+  }
+  if (chosenPackage()) {
+    root.setAttribute("data-package", chosenPackage()); // kept when "#start" replaces it
+    var chip = document.getElementById("chip");
+    if (chip) { chip.textContent = "✦ " + chosenPackage(); chip.hidden = false; }
+  }
   function applyFormLinks() {
     var lang = root.getAttribute("data-lang") === "fr" ? "fr" : "en";
     document.querySelectorAll("[data-form]").forEach(function (a) {
       var p = a.getAttribute("data-form");
+      // Photo guide: the package comes from the address, e.g. your-shoot.html#glow
+      if (p === "@package") p = chosenPackage();
       var base = /^Night Garden/.test(p) ? CONTACT.gardenUrl
                : /^VIP/.test(p) ? CONTACT.vipUrl
                : CONTACT.formUrl[lang];

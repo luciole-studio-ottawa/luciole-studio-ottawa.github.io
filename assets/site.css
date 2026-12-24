@@ -382,3 +382,7 @@ footer { background: var(--night-deep); color: var(--on-night-soft); padding-blo
 /* commitment price under a package card price on the homepage */
 .mini-plans .card .fine { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
 .mini-plans .card .fine b { color: var(--glow); font-weight: 600; }
+
+/* Homepage sample reel */
+#reel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#snd { position: absolute; right: 12px; bottom: 12px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(7,29,37,.78); color: #fff; font: 700 14px var(--body); cursor: pointer; }
