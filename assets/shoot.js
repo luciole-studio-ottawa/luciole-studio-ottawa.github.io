@@ -1,0 +1,196 @@
+// The guided camera. Light, angle and steadiness are measured on the phone; nothing leaves it until "Send".
+(function () {
+  var API = "https://qckmsqyuttipuovmtwxy.supabase.co", KEY = "sb_publishable_QEFxqv7Ui0KV54iJTTxeqg_wXFlsWcF"; // public key: it can send, never read
+  var FALLBACK = { en: "https://tally.so/r/Qo0jy7", fr: "https://tally.so/r/9Nlx5Q" };
+  var $ = function (i) { return document.getElementById(i); };
+  var fr = function () { return document.documentElement.getAttribute("data-lang") === "fr"; };
+  var L = function (p) { return p[fr() ? 1 : 0]; };
+  var NAMES = [["Hero shot", "Plan vedette"], ["Macro", "Macro"], ["Action shot", "Plan d'action"], ["Establishing shot", "Plan d'ensemble"], ["Signature shot", "Plan signature"]];
+  // what to show, how to stand, camera angle below the horizon, tolerance, frame [type, width, height], distance
+  var one = ["The one thing only you have.", "La chose que vous seul avez."];
+  var SHOTS = {
+    food: [
+      [["Your best seller.", "Votre plat le plus vendu."], ["Next to a window, one arm away.", "Près d'une fenêtre, à un bras de distance."], 38, 14, ["e", .84, .62], 1],
+      [["The texture.", "La texture."], ["Come close and fill the circle.", "Approchez et remplissez le cercle."], 42, 22, ["e", .74, .74], 0],
+      [["Hands at work.", "Des mains au travail."], ["Someone pours or slices while you shoot.", "Quelqu'un verse ou tranche pendant que vous photographiez."], 22, 16, ["r", .82, 1.05], 1],
+      [["Your room.", "Votre salle."], ["Back to the wall, lights on.", "Dos au mur, lumières allumées."], 2, 9, ["r", .9, 1.3], 2],
+      [one, ["Trust your eye.", "Fiez-vous à votre œil."], null, 0, ["r", .82, 1.1], 1]],
+    beauty: [
+      [["A finished look.", "Un résultat fini."], ["Facing a window, one step away.", "Face à une fenêtre, à un pas."], 4, 12, ["e", .7, .92], 1],
+      [["The detail.", "Le détail."], ["Come close and fill the circle.", "Approchez et remplissez le cercle."], 25, 30, ["e", .74, .74], 0],
+      [["Your hands, your tools.", "Vos mains, vos outils."], ["Someone else holds the phone.", "Quelqu'un d'autre tient le téléphone."], 12, 16, ["r", .82, 1.05], 1],
+      [["Your chair.", "Votre fauteuil."], ["Step back, lights on.", "Reculez, lumières allumées."], 2, 9, ["r", .9, 1.3], 2],
+      [one, ["Trust your eye.", "Fiez-vous à votre œil."], null, 0, ["r", .82, 1.1], 1]],
+    shop: [
+      [["The piece people reach for.", "L'article qu'on prend en premier."], ["Alone, next to a window, one arm away.", "Seul, près d'une fenêtre, à un bras."], 22, 14, ["r", .74, .92], 1],
+      [["The material.", "La matière."], ["Come close and fill the circle.", "Approchez et remplissez le cercle."], 35, 25, ["e", .74, .74], 0],
+      [["Hands at work.", "Des mains au travail."], ["Fold, wrap or hand over the bag.", "Pliez, emballez ou tendez le sac."], 20, 16, ["r", .82, 1.05], 1],
+      [["Your storefront.", "Votre vitrine."], ["Straight on, from across the sidewalk.", "Bien en face, de l'autre côté du trottoir."], 0, 9, ["r", .9, 1.2], 2],
+      [one, ["Trust your eye.", "Fiez-vous à votre œil."], null, 0, ["r", .82, 1.1], 1]],
+    service: [
+      [["A finished job.", "Un travail terminé."], ["Light behind you, two steps away.", "La lumière derrière vous, à deux pas."], 12, 14, ["r", .84, 1], 1],
+      [["The detail you're proud of.", "Le détail dont vous êtes fier."], ["Come close and fill the circle.", "Approchez et remplissez le cercle."], 30, 30, ["e", .74, .74], 0],
+      [["Hands and tool, mid-job.", "Mains et outil, en plein travail."], ["Someone else holds the phone.", "Quelqu'un d'autre tient le téléphone."], 18, 18, ["r", .82, 1.05], 1],
+      [["Your shop, or your vehicle.", "Votre atelier ou votre véhicule."], ["Step back until all of it fits.", "Reculez jusqu'à tout voir."], 2, 9, ["r", .9, 1.1], 2],
+      [one, ["Trust your eye.", "Fiez-vous à votre œil."], null, 0, ["r", .82, 1.1], 1]]
+  };
+  var kind = "food", cur = 0, photos = [null, null, null, null, null], extra = [], stream = null, timer = null, tilt = null, prev = null, state = null, single = false, mood = "", sid = null, sentFiles = {}, fails = 0, lastFocus = null;
+  var pkg = { "#spark": "Spark", "#glow": "Glow", "#grand-moment": "Grand Moment" }[location.hash] || null;
+  if (pkg) { $("pkg").textContent = pkg; $("pkg").hidden = false; }
+  var video = $("v"), cam = $("cam"), probe = document.createElement("canvas"); probe.width = 48; probe.height = 64;
+  var px = probe.getContext("2d", { willReadFrequently: true });
+
+  document.querySelectorAll("[data-kind]").forEach(function (b) { b.addEventListener("click", function () {
+    kind = b.dataset.kind; document.querySelectorAll("[data-kind]").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }); });
+
+  function onTilt(e) {
+    if (e.beta == null) return;
+    var b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+    tilt = { down: Math.asin(Math.max(-1, Math.min(1, Math.cos(b) * Math.cos(g)))) * 180 / Math.PI, roll: Math.atan2(Math.cos(b) * Math.sin(g), Math.sin(b)) * 180 / Math.PI };
+  }
+  function start() {
+    lastFocus = document.activeElement; $("camerr").hidden = true;
+    // iPhone asks for motion access only inside a tap
+    try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(function () {}); } catch (e) {}
+    window.addEventListener("deviceorientation", onTilt);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return noCam();
+    $("go").disabled = true;
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } } }).then(function (s) {
+      stream = s; video.srcObject = s; return video.play().catch(function () {});
+    }).then(function () {
+      $("go").disabled = false; cam.hidden = false; document.body.classList.add("shooting"); clearInterval(timer); timer = setInterval(look, 220); brief();
+    }).catch(noCam);
+  }
+  function noCam() { $("go").disabled = false; stop(); $("camerr").hidden = false; $("camerr").scrollIntoView({ block: "center" }); }
+  function stop() {
+    clearInterval(timer); timer = null; window.removeEventListener("deviceorientation", onTilt);
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; video.srcObject = null;
+    cam.hidden = true; document.body.classList.remove("shooting"); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  var shot = function () { return SHOTS[kind][cur]; };
+  function head() {
+    $("shotname").textContent = (fr() ? "P" : "S") + (cur + 1) + "  " + L(NAMES[cur]);
+    $("lights").innerHTML = photos.map(function (p, i) { return "<i class='" + (p ? "on" : i === cur ? "now" : "") + "'></i>"; }).join("");
+  }
+  // Side view: where to stand, how to hold the phone
+  function stance(s) {
+    var d = (s[2] == null ? 15 : s[2]) * Math.PI / 180, r = [62, 104, 168][s[5]], x = 246, y = s[5] === 2 ? 98 : 112, cx = x - r * Math.cos(d), cy = y - r * Math.sin(d), hx = cx - 26, a = d * 180 / Math.PI;
+    var sp = Math.tan(.3) * r, nx = Math.sin(d), ny = -Math.cos(d);
+    return "<svg viewBox='0 0 320 180' aria-hidden='true'><path d='M10 164H310' stroke='#3b6470' stroke-width='1.5'/>" +
+      "<path d='M" + cx + " " + cy + "L" + (x + nx * sp) + " " + (y + ny * sp) + "L" + (x - nx * sp) + " " + (y - ny * sp) + "Z' fill='#f2a900' opacity='.2'/>" +
+      (s[5] === 2 ? "<path d='M232 164V66h56v98M224 66h72l-8-16h-56z' fill='none' stroke='#f1f5f3' stroke-width='2'/><path d='M242 110h20v30h-20zM270 110h10v54' fill='none' stroke='#f1f5f3' stroke-width='2'/>"
+        : "<path d='M206 126h84M218 126v38M278 126v38' stroke='#f1f5f3' stroke-width='2'/><path d='M228 112a18 14 0 0 0 36 0z' fill='#f2a900'/>") +
+      (s[5] === 2 ? "" : "<path d='M296 28h-34v48h34M279 28v48M262 52h34' fill='none' stroke='#ffd36b' stroke-width='2'/><path d='M260 82l-8 18M272 82l-4 20' stroke='#ffd36b' stroke-width='2' stroke-dasharray='3 4'/>") +
+      "<g transform='rotate(" + a + " " + cx + " " + cy + ")'><rect x='" + (cx - 4) + "' y='" + (cy - 17) + "' width='7' height='34' rx='2' fill='#fff'/></g>" +
+      "<circle cx='" + hx + "' cy='" + (cy - 12) + "' r='11' fill='none' stroke='#f1f5f3' stroke-width='2'/><path d='M" + hx + " " + (cy - 1) + "V" + Math.max(cy + 40, 118) + "L" + (hx - 9) + " 164M" + hx + " " + Math.max(cy + 40, 118) + "L" + (hx + 9) + " 164M" + hx + " " + (cy + 14) + "L" + (cx - 3) + " " + (cy + 8) + "' fill='none' stroke='#f1f5f3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+  }
+  function brief() {
+    var s = shot(); head(); state = "brief"; $("review").hidden = true; $("brief").hidden = false; $("deck").hidden = true; frame(false);
+    $("bt").textContent = L(s[0]); $("bh").textContent = L(s[1]); $("stance").innerHTML = stance(s); $("ready").focus({ preventScroll: true });
+  }
+  function roll() { state = "live"; prev = null; $("brief").hidden = true; $("review").hidden = true; $("deck").hidden = false; video.play().catch(function () {}); head(); frame(false); say(["Line it up.", "Cadrez."]); }
+  function frame(ok) {
+    var w = innerWidth, h = innerHeight, s = shot()[4], u = Math.min(w, h * .52), gw = u * s[1], gh = u * s[2], x = (w - gw) / 2, y = Math.max(96, (h - 190 - gh) / 2 + 20), p;
+    if (s[0] === "e") p = "M" + x + " " + (y + gh / 2) + "a" + gw / 2 + " " + gh / 2 + " 0 1 0 " + gw + " 0a" + gw / 2 + " " + gh / 2 + " 0 1 0 " + -gw + " 0z";
+    else { var r = 22; p = "M" + (x + r) + " " + y + "h" + (gw - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + r + "v" + (gh - 2 * r) + "a" + r + " " + r + " 0 0 1 " + -r + " " + r + "h" + -(gw - 2 * r) + "a" + r + " " + r + " 0 0 1 " + -r + " " + -r + "v" + -(gh - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + -r + "z"; }
+    var g = $("guide"); g.setAttribute("viewBox", "0 0 " + w + " " + h); g.setAttribute("class", ok ? "ok" : "");
+    g.innerHTML = "<path fill-rule='evenodd' class='dim' d='M0 0H" + w + "V" + h + "H0z" + p + "'/><path class='edge' d='" + p + "'/>";
+  }
+  function say(p) { var t = L(p), e = $("say"); if (e.textContent !== t) e.textContent = t; }
+  function look() {
+    if (state !== "live" || !video.videoWidth) return;
+    var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(vw / 3, vh / 4);
+    px.drawImage(video, (vw - 3 * k) / 2, (vh - 4 * k) / 2, 3 * k, 4 * k, 0, 0, 48, 64);
+    var d = px.getImageData(0, 0, 48, 64).data, g = new Float32Array(3072), mid = 0, mn = 0, edge = 0, en = 0, hot = 0, diff = 0, i, x, y;
+    for (i = 0; i < 3072; i++) {
+      g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; x = i % 48; y = i / 48 | 0;
+      if (x > 11 && x < 36 && y > 15 && y < 48) { mid += g[i]; mn++; if (g[i] > 250) hot++; } else { edge += g[i]; en++; }
+      if (prev) diff += Math.abs(g[i] - prev[i]);
+    }
+    mid /= mn; edge /= en; diff = prev ? diff / 3072 : 99; prev = g;
+    var s = shot(), light = true, angle = true, still = diff < 7, msg = null;
+    if (mid < 42) { light = false; msg = ["More light. Move closer to a window.", "Plus de lumière. Approchez d'une fenêtre."]; }
+    else if (edge - mid > 70) { light = false; msg = ["The light is behind it. Walk around.", "La lumière est derrière. Faites le tour."]; }
+    else if (hot / mn > .3) { light = false; msg = ["Too bright. Turn away from the light.", "Trop de lumière. Tournez-vous un peu."]; }
+    if (tilt && s[2] != null) {
+      var off = tilt.down - s[2];
+      if (Math.abs(off) > s[3]) { angle = false; msg = msg || (off < 0 ? ["Tilt the phone down a little.", "Inclinez le téléphone vers le bas."] : ["Tilt the phone up a little.", "Relevez un peu le téléphone."]); }
+      else if (s[2] < 30 && Math.abs(tilt.roll) > 6) { angle = false; msg = msg || ["Straighten the phone.", "Redressez le téléphone."]; }
+    }
+    if (!still) msg = msg || ["Hold still.", "Ne bougez plus."];
+    var ok = light && angle && still;
+    [["mL", light], ["mA", angle], ["mS", still]].forEach(function (m) { $(m[0]).className = m[1] ? "on" : ""; });
+    $("mA").hidden = !tilt || s[2] == null;
+    if (cam.classList.contains("clear") !== ok) { cam.classList.toggle("clear", ok); frame(ok); if (ok && navigator.vibrate) navigator.vibrate(15); }
+    say(ok ? [(cur + 1 ? "S" + (cur + 1) : "") + " clear. Shoot.", "P" + (cur + 1) + " validé. Déclenchez."] : msg);
+    look.last = { light: light, still: still, msg: msg };
+  }
+  function toJpeg(src, w, h) {
+    var m = Math.min(1, 3000 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * m); c.height = Math.round(h * m);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("encode")); }, "image/jpeg", .92); });
+  }
+  var taken = null;
+  function snap() {
+    if (state !== "live" || !video.videoWidth) return; state = "busy";
+    var q = look.last || {}; cam.classList.add("flash"); setTimeout(function () { cam.classList.remove("flash"); }, 180); if (navigator.vibrate) navigator.vibrate(30);
+    toJpeg(video, video.videoWidth, video.videoHeight).then(function (b) {
+      taken = b; if (snap.url) URL.revokeObjectURL(snap.url); $("still").src = snap.url = URL.createObjectURL(b);
+      state = "review"; $("deck").hidden = true; $("review").hidden = false;
+      $("verdict").textContent = q.light === false ? L(["A little more light would help.", "Un peu plus de lumière aiderait."]) : q.still === false ? L(["You moved. One more take?", "Ça a bougé. Une autre prise?"]) : L(["S" + (cur + 1) + " clear.", "P" + (cur + 1) + " validé."]);
+      $("keep").focus({ preventScroll: true });
+    }).catch(function () { roll(); });
+  }
+  function advance() { if (single) { single = false; return wrapUp(); } var n = cur + 1; while (n < 5 && photos[n]) n++; if (n > 4) return wrapUp(); cur = n; brief(); }
+  function wrapUp() { stop(); gate(false); sheet(); $("wrapup").scrollIntoView(); $("wt").focus({ preventScroll: true }); }
+  function gate(on) { $("gate").hidden = !on; $("wrapup").hidden = on; }
+  var urls = [];
+  function sheet() { sid = null;
+    urls.forEach(URL.revokeObjectURL); urls = [];
+    var url = function (b) { var u = URL.createObjectURL(b); urls.push(u); return u; };
+    $("sheet").innerHTML = photos.map(function (b, i) {
+      if (!b && !stream && extra.length) return "";
+      return "<button type='button' data-shot='" + i + "' class='" + (b ? "" : "none") + "'>" + (b ? "<img alt='' src='" + url(b) + "'>" : "") + "<span>" + L(NAMES[i]) + "</span></button>";
+    }).join("") + extra.map(function (b, i) { return "<button type='button' data-x='" + i + "'><img alt='' src='" + url(b) + "'><span>" + L(["Remove", "Retirer"]) + "</span></button>"; }).join("");
+    $("send").disabled = !(photos.some(Boolean) || extra.length);
+  }
+  $("sheet").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.x) { extra.splice(+b.dataset.x, 1); if (!extra.length && !photos.some(Boolean)) gate(true); return sheet(); }
+    cur = +b.dataset.shot; single = true; start();
+  });
+  function files(list) {
+    var a = [].slice.call(list).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name); }).slice(0, 7 - extra.length), bad = 0;
+    return a.reduce(function (p, f) { return p.then(function () {
+      return new Promise(function (ok, no) { var im = new Image(), u = URL.createObjectURL(f); im.onload = function () { toJpeg(im, im.naturalWidth, im.naturalHeight).then(ok, no); URL.revokeObjectURL(u); }; im.onerror = no; im.src = u; })
+        .then(function (b) { extra.push(b); }, function () { bad++; }); }); }, Promise.resolve()).then(function () {
+          if (extra.length || photos.some(Boolean)) wrapUp();
+          $("err").textContent = bad ? L(["Some photos could not be read. Try JPG.", "Certaines photos n'ont pas pu être lues. Essayez en JPG."]) : ""; });
+  }
+  document.querySelectorAll(".pickfile").forEach(function (i) { i.addEventListener("change", function () { files(i.files); i.value = ""; }); });
+  $("go") .addEventListener("click", function () { cur = 0; while (cur < 4 && photos[cur]) cur++; single = false; start(); });
+  $("ready").addEventListener("click", roll); $("shutter").addEventListener("click", snap); $("again").addEventListener("click", roll);
+  $("keep").addEventListener("click", function () { photos[cur] = taken; sid = null; advance(); });
+  document.querySelectorAll(".skipshot").forEach(function (b) { b.addEventListener("click", advance); });
+  $("close").addEventListener("click", function () { if (photos.some(Boolean)) wrapUp(); else stop(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !cam.hidden) $("close").click(); });
+  addEventListener("resize", function () { if (!cam.hidden) frame(cam.classList.contains("clear")); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && stream) video.play().catch(function () {}); });
+  document.querySelectorAll("[data-mood]").forEach(function (b) { b.addEventListener("click", function () { mood = b.dataset.mood; document.querySelectorAll("[data-mood]").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }); });
+  document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { if (!$("wrapup").hidden) sheet(); }, 0); }); });
+
+  function uuid() { if (crypto.randomUUID) return crypto.randomUUID(); var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; var h = [].map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); return h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"); }
+  function post(path, type, body, more) { return fetch(API + path, { method: "POST", headers: Object.assign({ apikey: KEY, "Content-Type": type }, more || {}), body: body }).then(function (r) { if (!r.ok && r.status !== 409) return r.text().then(function (t) { if (!/Duplicate|already exists/i.test(t)) throw new Error(r.status); }); }); }
+  $("details").addEventListener("submit", function (e) {
+    e.preventDefault(); var f = e.target; if (f.website2.value) return;
+    var list = []; photos.forEach(function (b, i) { if (b) list.push([b, ("0" + (i + 1)).slice(-2) + "-" + ["hero", "macro", "action", "establishing", "signature"][i] + ".jpg"]); });
+    extra.forEach(function (b, i) { list.push([b, ("0" + (i + 6)).slice(-2) + "-upload.jpg"]); });
+    if (!sid) { sid = uuid(); sentFiles = {}; }
+    var id = sid, n = 0, btn = $("send"), label = btn.innerHTML; btn.disabled = true; $("err").textContent = "";
+    list.reduce(function (p, x) { return p.then(function () { n++; btn.textContent = L(["Sending ", "Envoi "]) + n + "/" + list.length; if (!sentFiles[x[1]]) return post("/storage/v1/object/shoots/" + id + "/" + x[1], "image/jpeg", x[0]).then(function () { sentFiles[x[1]] = 1; }); }); }, Promise.resolve())
+      .then(function () { return post("/rest/v1/shoots", "application/json", JSON.stringify({ id: id, business: f.business.value.trim(), link: f.link.value.trim() || null, email: f.email.value.trim(), mood: mood || null, kind: kind, package: pkg, lang: fr() ? "fr" : "en", photos: list.map(function (x) { return x[1]; }), consent: f.consent.checked }), { Prefer: "return=minimal" }); })
+      .then(function () { $("wrapup").hidden = true; $("done").hidden = false; $("done").scrollIntoView(); $("dt").focus({ preventScroll: true }); })
+      .catch(function () { fails++; btn.disabled = false; btn.innerHTML = label; $("err").textContent = L(["Not sent. Check your connection and try again.", "Non envoyé. Vérifiez votre connexion et réessayez."]);
+        if (fails > 1) { var a = document.createElement("a"); a.href = FALLBACK[fr() ? "fr" : "en"] + (pkg ? "?package=" + encodeURIComponent(pkg) : ""); a.textContent = " " + L(["Use our other form", "Utiliser notre autre formulaire"]); $("err").appendChild(a); } });
+  });
+})();

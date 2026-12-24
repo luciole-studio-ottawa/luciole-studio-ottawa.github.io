@@ -4,18 +4,6 @@
   var CONTACT = {
     email: "mn.belkessam@yahoo.com",
     phone: "+1 613-301-1271",
-    // The intake form the pipeline reads. English and French are separate
-    // Tally forms asking the same questions, because Tally only translates
-    // its own system text and never question titles. A visitor is sent to
-    // the one matching the language they are reading.
-    // Keep in step with config.yaml:
-    //   en -> tally.demo_form_id     fr -> tally.fr_demo_form_id
-    // Point either at another form and requests arrive that the
-    // pipeline cannot process.
-    formUrl: {
-      en: "https://tally.so/r/Qo0jy7",         // Let's make your ad
-      fr: "https://tally.so/r/9Nlx5Q"          // Creons votre pub
-    },
     gardenUrl: "https://tally.so/r/xVYgD5",    // The Night Garden booking
     vipUrl: "https://tally.so/r/EqWAl4"        // VIP Club founding members
   };
@@ -50,33 +38,11 @@
     mb.setAttribute("aria-expanded", String(open));
   });
 
-  // Form links: any element with data-form gets the Tally URL, with the
-  // package if given.
-  //
-  // This runs again on every language change, not just at load. The intake
-  // form is a different Tally form per language and these hrefs are written
-  // here rather than in the HTML, so a visitor who lands in English and then
-  // switches to French would otherwise still be sent to the English form.
-  // The Night Garden and VIP Club forms are still bilingual, so they have one
-  // URL each whatever the language.
-  function chosenPackage() {
-    return { "#spark": "Spark", "#glow": "Glow", "#grand-moment": "Grand Moment" }[location.hash] || root.getAttribute("data-package") || "";
-  }
-  if (chosenPackage()) {
-    root.setAttribute("data-package", chosenPackage()); // kept when "#start" replaces it
-    var chip = document.getElementById("chip");
-    if (chip) { chip.textContent = "✦ " + chosenPackage(); chip.hidden = false; }
-  }
+  // Only the Night Garden and VIP Club still use Tally. Photos go through shoot.js.
   function applyFormLinks() {
-    var lang = root.getAttribute("data-lang") === "fr" ? "fr" : "en";
     document.querySelectorAll("[data-form]").forEach(function (a) {
       var p = a.getAttribute("data-form");
-      // Photo guide: the package comes from the address, e.g. your-shoot.html#glow
-      if (p === "@package") p = chosenPackage();
-      var base = /^Night Garden/.test(p) ? CONTACT.gardenUrl
-               : /^VIP/.test(p) ? CONTACT.vipUrl
-               : CONTACT.formUrl[lang];
-      a.href = base + (p ? "?package=" + encodeURIComponent(p) : "");
+      a.href = (/^VIP/.test(p) ? CONTACT.vipUrl : CONTACT.gardenUrl) + "?package=" + encodeURIComponent(p);
       a.target = "_blank"; a.rel = "noopener";
     });
   }
@@ -91,24 +57,6 @@
     a.textContent = v;
     el.textContent = ""; el.appendChild(a);
   });
-  document.querySelectorAll(".copy").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var v = CONTACT[btn.dataset.copy], fr = root.getAttribute("data-lang") === "fr";
-      var label = btn.innerHTML;
-      function done() { btn.textContent = fr ? "Copié" : "Copied"; setTimeout(function () { btn.innerHTML = label; }, 1600); }
-      try { navigator.clipboard.writeText(v).then(done, function () {}); } catch (e) {}
-    });
-  });
-
-  // Reveal on scroll
-  var els = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
-    }, { rootMargin: "0px 0px -8% 0px" });
-    els.forEach(function (el) { io.observe(el); });
-  } else { els.forEach(function (el) { el.classList.add("in"); }); }
-
   // Fireflies in every night band
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelectorAll("canvas.flies").forEach(function (canvas) {
