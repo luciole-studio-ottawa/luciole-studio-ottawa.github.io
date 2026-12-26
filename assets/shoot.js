@@ -41,7 +41,7 @@
   var px = probe.getContext("2d", { willReadFrequently: true });
 
   document.querySelectorAll("[data-kind]").forEach(function (b) { b.addEventListener("click", function () {
-    kind = b.dataset.kind; document.querySelectorAll("[data-kind]").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }); });
+    kind = b.dataset.kind; document.querySelectorAll("[data-kind]").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); cards(); }); });
 
   function onTilt(e) {
     if (e.beta == null) return;
@@ -171,29 +171,37 @@
     }).catch(function () { roll(); });
   }
   function advance() { if (single) { single = false; return wrapUp(); } var n = cur + 1; while (n < 5 && photos[n]) n++; if (n > 4) return wrapUp(); cur = n; brief(); }
-  function wrapUp() { stop(); gate(false); sheet(); $("wrapup").scrollIntoView(); $("wt").focus({ preventScroll: true }); }
-  function gate(on) { $("gate").hidden = !on; $("wrapup").hidden = on; }
+  function wrapUp() { stop(); sheet(); $("shots").scrollIntoView(); }
+  // One card per shot: an example for this trade, what to show, how to stand, and a place for their photo
+  var cardUrls = [];
+  function cards() {
+    cardUrls.forEach(URL.revokeObjectURL); cardUrls = [];
+    $("cards").innerHTML = SHOTS[kind].map(function (s, i) {
+      var p = photos[i], u = "assets/ex-" + kind + "-" + (i + 1) + ".jpg"; if (p) cardUrls.push(u = URL.createObjectURL(p));
+      return "<li class='" + (p ? "mine" : "") + "'><div class='im'><img src='" + u + "' alt='' width='600' height='800'" + (i > 1 && !p ? " loading='lazy'" : "") + "><span>" + (p ? L(["Your photo", "Votre photo"]) : L(["Example", "Exemple"])) + "</span></div><div><b>" + (fr() ? "P" : "S") + (i + 1) + "&ensp;" + L(NAMES[i]) + "</b><h3>" + L(s[0]) + "</h3><p>" + L(s[1]).replace("the circle", "the frame").replace("le cercle", "le cadre") + "</p><label class='add'>" + (p ? L(["Change it", "La changer"]) : L(["Add my photo", "Ajouter ma photo"])) + "<input class='pickfile' type='file' accept='image/*' data-slot='" + i + "'></label></div></li>";
+    }).join("");
+  }
+  $("cards").addEventListener("change", function (e) {
+    var i = e.target, f = i.files && i.files[0]; if (!f) return;
+    read(f).then(function (b) { photos[+i.dataset.slot] = b; $("err").textContent = ""; sheet(); }, function () { $("err").textContent = L(["That photo could not be read. Try JPG.", "Cette photo n'a pas pu être lue. Essayez en JPG."]); $("err").scrollIntoView({ block: "center" }); });
+  });
   var urls = [];
   function sheet() { sid = null;
     urls.forEach(URL.revokeObjectURL); urls = [];
     var url = function (b) { var u = URL.createObjectURL(b); urls.push(u); return u; };
-    $("sheet").innerHTML = photos.map(function (b, i) {
-      if (!b && !stream && extra.length) return "";
-      return "<button type='button' data-shot='" + i + "' class='" + (b ? "" : "none") + "'>" + (b ? "<img alt='' src='" + url(b) + "'>" : "") + "<span>" + L(NAMES[i]) + "</span></button>";
-    }).join("") + extra.map(function (b, i) { return "<button type='button' data-x='" + i + "'><img alt='' src='" + url(b) + "'><span>" + L(["Remove", "Retirer"]) + "</span></button>"; }).join("");
-    $("send").disabled = !(photos.some(Boolean) || extra.length);
+    $("sheet").innerHTML = extra.map(function (b, i) { return "<button type='button' data-x='" + i + "'><img alt='' src='" + url(b) + "'><span>" + L(["Remove", "Retirer"]) + "</span></button>"; }).join("");
+    cards();
   }
   $("sheet").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.x) { extra.splice(+b.dataset.x, 1); if (!extra.length && !photos.some(Boolean)) gate(true); return sheet(); }
-    cur = +b.dataset.shot; single = true; start();
+    extra.splice(+b.dataset.x, 1); sheet();
   });
+  function read(f) { return new Promise(function (ok, no) { var im = new Image(), u = URL.createObjectURL(f); im.onload = function () { toJpeg(im, im.naturalWidth, im.naturalHeight).then(ok, no); URL.revokeObjectURL(u); }; im.onerror = no; im.src = u; }); }
   function files(list) {
-    var a = [].slice.call(list).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name); }).slice(0, 7 - extra.length), bad = 0;
+    var a = [].slice.call(list).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name); }).slice(0, 12 - extra.length - photos.filter(Boolean).length), bad = 0;
     return a.reduce(function (p, f) { return p.then(function () {
-      return new Promise(function (ok, no) { var im = new Image(), u = URL.createObjectURL(f); im.onload = function () { toJpeg(im, im.naturalWidth, im.naturalHeight).then(ok, no); URL.revokeObjectURL(u); }; im.onerror = no; im.src = u; })
-        .then(function (b) { extra.push(b); }, function () { bad++; }); }); }, Promise.resolve()).then(function () {
-          if (extra.length || photos.some(Boolean)) wrapUp();
+      return read(f).then(function (b) { var e = photos.indexOf(null); if (e > -1) photos[e] = b; else extra.push(b); }, function () { bad++; }); }); }, Promise.resolve()).then(function () {
+          if (extra.length || photos.some(Boolean)) wrapUp(); $("camerr").hidden = true;
           $("err").textContent = bad ? L(["Some photos could not be read. Try JPG.", "Certaines photos n'ont pas pu être lues. Essayez en JPG."]) : ""; });
   }
   document.querySelectorAll(".pickfile").forEach(function (i) { i.addEventListener("change", function () { files(i.files); i.value = ""; }); });
@@ -206,7 +214,16 @@
   addEventListener("resize", function () { if (!cam.hidden) frame(cam.classList.contains("clear")); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden && stream) video.play().catch(function () {}); });
   document.querySelectorAll("[data-mood]").forEach(function (b) { b.addEventListener("click", function () { mood = b.dataset.mood; document.querySelectorAll("[data-mood]").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }); });
-  document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { if (!$("wrapup").hidden) sheet(); }, 0); }); });
+  document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { sheet(); mark(); }, 0); }); });
+
+  // They would rather have us come over
+  var visit = false;
+  function mark() { $("visit").setAttribute("aria-pressed", String(visit)); $("visit").textContent = visit ? L(["Visit added. Remove it", "Visite ajoutée. La retirer"]) : L(["Book a photo visit", "Réserver une visite photo"]); $("whenbox").hidden = !visit; }
+  $("visit").addEventListener("click", function () { visit = !visit; sid = null; mark(); if (visit) { $("wrapup").scrollIntoView(); } });
+  // Remember who they are, on this device only, for when they come back with photos
+  var F = $("details"), KEEP = ["business", "link", "email"];
+  try { var me = JSON.parse(localStorage.getItem("luciole-me") || "{}"); KEEP.forEach(function (k) { if (me[k]) F[k].value = me[k]; }); } catch (e) {}
+  cards();
 
   function uuid() { if (crypto.randomUUID) return crypto.randomUUID(); var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; var h = [].map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); return h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"); }
   function post(path, type, body, more) { return fetch(API + path, { method: "POST", headers: Object.assign({ apikey: KEY, "Content-Type": type }, more || {}), body: body }).then(function (r) { if (!r.ok && r.status !== 409) return r.text().then(function (t) { if (!/Duplicate|already exists/i.test(t)) throw new Error(r.status); }); }); }
@@ -217,8 +234,10 @@
     if (!sid) { sid = uuid(); sentFiles = {}; }
     var id = sid, n = 0, btn = $("send"), label = btn.innerHTML; btn.disabled = true; $("err").textContent = "";
     list.reduce(function (p, x) { return p.then(function () { n++; btn.textContent = L(["Sending ", "Envoi "]) + n + "/" + list.length; if (!sentFiles[x[1]]) return post("/storage/v1/object/shoots/" + id + "/" + x[1], "image/jpeg", x[0]).then(function () { sentFiles[x[1]] = 1; }); }); }, Promise.resolve())
-      .then(function () { return post("/rest/v1/shoots", "application/json", JSON.stringify({ id: id, business: f.business.value.trim(), link: f.link.value.trim() || null, email: f.email.value.trim(), mood: mood || null, kind: kind, package: pkg, lang: fr() ? "fr" : "en", photos: list.map(function (x) { return x[1]; }), consent: f.consent.checked }), { Prefer: "return=minimal" }); })
-      .then(function () { $("wrapup").hidden = true; $("done").hidden = false; $("done").scrollIntoView(); $("dt").focus({ preventScroll: true }); })
+      .then(function () { return post("/rest/v1/shoots", "application/json", JSON.stringify({ id: id, business: f.business.value.trim(), link: f.link.value.trim() || null, email: f.email.value.trim(), mood: mood || null, kind: kind, visit: visit, visit_when: visit && f.when.value.trim() || null, package: pkg, lang: fr() ? "fr" : "en", photos: list.map(function (x) { return x[1]; }), consent: f.consent.checked }), { Prefer: "return=minimal" }); })
+      .then(function () { try { localStorage.setItem("luciole-me", JSON.stringify({ business: f.business.value, link: f.link.value, email: f.email.value })); } catch (e) {}
+        $("later").hidden = list.length > 0 || visit; if (pkg) { $("paylink").hidden = false; $("paylink").href = "pay.html" + location.hash; }
+        ["gate", "shots", "wrapup"].forEach(function (i) { $(i).hidden = true; }); document.querySelector("section.light").hidden = true; $("done").hidden = false; $("done").scrollIntoView(); $("dt").focus({ preventScroll: true }); })
       .catch(function () { fails++; btn.disabled = false; btn.innerHTML = label; $("err").textContent = L(["Not sent. Check your connection and try again.", "Non envoyé. Vérifiez votre connexion et réessayez."]);
         if (fails > 1) { var a = document.createElement("a"); a.href = FALLBACK[fr() ? "fr" : "en"] + (pkg ? "?package=" + encodeURIComponent(pkg) : ""); a.textContent = " " + L(["Use our other form", "Utiliser notre autre formulaire"]); $("err").appendChild(a); } });
   });
