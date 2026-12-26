@@ -35,7 +35,7 @@
       [one, ["Trust your eye.", "Fiez-vous à votre œil."], null, 0, ["r", .82, 1.1], 1]]
   };
   var kind = "food", cur = 0, photos = [null, null, null, null, null], extra = [], stream = null, timer = null, tilt = null, prev = null, state = null, single = false, mood = "", sid = null, sentFiles = {}, fails = 0, lastFocus = null;
-  var pkg = { "#spark": "Spark", "#glow": "Glow", "#grand-moment": "Grand Moment" }[location.hash] || null;
+  var pkg = { "#fireside": "Fireside", "#spark": "Spark", "#glow": "Glow", "#grand-moment": "Grand Moment" }[location.hash] || null;
   if (pkg) { $("pkg").textContent = pkg; $("pkg").hidden = false; }
   var video = $("v"), cam = $("cam"), probe = document.createElement("canvas"); probe.width = 48; probe.height = 64;
   var px = probe.getContext("2d", { willReadFrequently: true });
