@@ -1,4 +1,4 @@
-// Luciole Studio homepage: Ottawa slideshow, gentle reveals, chapter path, calm header, coffee form.
+// Luciole Studio homepage: Ottawa slideshow, gentle reveals, chapter path, calm header, request form.
 (function () {
   var root = document.documentElement, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, IO = "IntersectionObserver" in window;
   var fr = function () { return root.getAttribute("data-lang") === "fr"; };
@@ -67,14 +67,14 @@
     chs.forEach(function (c) { cio.observe(c); }); }
   document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(label, 0); }); });
 
-  var coffee = document.getElementById("coffee"), ticking = false;
+  var endSec = document.getElementById("begin"), ticking = false;
   function onScroll() { ticking = false; var y = scrollY;
     if (top) { var menuOpen = menu && menu.classList.contains("open"); top.classList.toggle("solid", y > 40); top.classList.toggle("hide", !menuOpen && y > 160 && y > lastY + 4); if (y < lastY - 4 || y < 160) top.classList.remove("hide"); }
     lastY = y;
-    if (path) { path.classList.toggle("on", y > innerHeight * 0.6); if (coffee) path.classList.toggle("near-end", coffee.getBoundingClientRect().top < innerHeight * 0.9); } }
+    if (path) { path.classList.toggle("on", y > innerHeight * 0.6); if (endSec) path.classList.toggle("near-end", endSec.getBoundingClientRect().top < innerHeight * 0.9); } }
   addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true }); onScroll();
 
-  // Coffee form: same studio inbox as before, no photos needed
+  // Request form: same studio inbox as before, no photos needed
   var API = "https://qckmsqyuttipuovmtwxy.supabase.co", KEYS = "sb_publishable_QEFxqv7Ui0KV54iJTTxeqg_wXFlsWcF";
   var F = document.getElementById("cform"); if (!F) return;
   var pick = function (name) { if (F.package) F.package.value = name; };
