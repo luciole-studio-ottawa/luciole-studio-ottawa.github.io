@@ -57,6 +57,15 @@
     a.textContent = v;
     el.textContent = ""; el.appendChild(a);
   });
+  // Copy buttons (contact page)
+  document.querySelectorAll(".copy[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var v = CONTACT[btn.dataset.copy], fr = root.getAttribute("data-lang") === "fr", label = btn.innerHTML;
+      function done() { btn.textContent = fr ? "Copié" : "Copied"; setTimeout(function () { btn.innerHTML = label; }, 1600); }
+      try { navigator.clipboard.writeText(v).then(done, function () {}); } catch (e) {}
+    });
+  });
+
   // Fireflies in every night band
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelectorAll("canvas.flies").forEach(function (canvas) {
