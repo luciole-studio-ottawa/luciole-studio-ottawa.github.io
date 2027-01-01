@@ -5,7 +5,7 @@
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#071d25;color:#f1f5f3;font:17px/1.5 I,system-ui,sans-serif}
 header{position:relative;height:min(62vh,560px);display:flex;align-items:flex-end;justify-content:center;text-align:center;overflow:hidden}header img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%}header::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 38%,#071d25 96%)}
 header div{position:relative;z-index:1;padding:0 20px 14px}h1{margin:0;font:500 clamp(40px,11vw,68px)/1 C,Georgia,serif;text-wrap:balance}p{margin:10px 0 0;color:#dbe5e4}
-main{max-width:620px;margin:auto;padding:6px 16px 50px}iframe{width:100%;height:1560px;border:0;display:block}
+main{max-width:620px;margin:auto;padding:6px 16px 50px}iframe{width:100%;height:1330px;background:#071d25;border:0;display:block}
 a{color:#ffd36b;text-underline-offset:.3em}footer{text-align:center;padding:0 20px 40px}html[lang=fr] .en,html:not([lang=fr]) .fr{display:none}
 </style></head><body>
 <header><img src="../light/bakery_on.jpg" alt=""><div><h1><span class="en">Choose your three best times.</span><span class="fr" lang="fr">Choisissez vos trois moments.</span></h1><p id="who"></p></div></header>
@@ -15,6 +15,6 @@ a{color:#ffd36b;text-underline-offset:.3em}footer{text-align:center;padding:0 20
 {const q=new URLSearchParams(location.hash.slice(1)),by={nebsi:'Nebsi',salar:'Salar'}[q.get('by')]||'',shop=(q.get('shop')||'').slice(0,60),fr=/^fr/.test(navigator.language);
 if(fr)document.documentElement.lang='fr';
 document.getElementById('who').textContent=fr?(by||'Luciole Studio')+' viendra à votre commerce.':(by||'Luciole Studio')+' will come to your shop.';
-document.getElementById('f').src='https://tally.so/embed/jeL4Vx?'+new URLSearchParams({alignLeft:1,hideTitle:1,transparentBackground:1,dynamicHeight:1,partner:by||'studio',shop});
+document.getElementById('f').src='https://tally.so/embed/jeL4Vx?'+new URLSearchParams({alignLeft:1,hideTitle:1,dynamicHeight:1,partner:by||'studio',shop});
 addEventListener('message',e=>{if(e.origin!=='https://tally.so')return;try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;const h=d?.payload?.height||d?.height;if(h>200&&h<6000)document.getElementById('f').style.height=h+'px';if(String(d?.event||'').includes('FormSubmitted'))document.querySelector('main').scrollIntoView({behavior:'smooth'})}catch(x){}})}
 </script></body></html>
