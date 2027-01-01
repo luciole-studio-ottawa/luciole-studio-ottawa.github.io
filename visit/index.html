@@ -5,16 +5,34 @@
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#071d25;color:#f1f5f3;font:17px/1.5 I,system-ui,sans-serif}
 header{position:relative;height:min(62vh,560px);display:flex;align-items:flex-end;justify-content:center;text-align:center;overflow:hidden}header img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%}header::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 38%,#071d25 96%)}
 header div{position:relative;z-index:1;padding:0 20px 14px}h1{margin:0;font:500 clamp(40px,11vw,68px)/1 C,Georgia,serif;text-wrap:balance}p{margin:10px 0 0;color:#dbe5e4}
-main{max-width:620px;min-height:0;margin:auto;padding:6px 16px 50px}iframe{color-scheme:light;width:100%;height:1330px;background:#071d25;border:0;display:block}
+main{max-width:520px;margin:auto;padding:10px 18px 46px}h2{font:500 30px/1.1 C,Georgia,serif;margin:26px 0 12px}
+#slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#slots button{min-height:84px;border:1px solid #4d6a73;border-radius:6px;background:#04141b;color:#a9bcbd;font:500 15px/1.25 I,sans-serif;padding:8px 4px;transition:all .5s}#slots b{display:block;font:500 21px/1.1 C,Georgia,serif}#slots .on{background:#ffc44d;border-color:#ffc44d;color:#2a1a00;box-shadow:0 0 26px 2px #f2a90066}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.chips button{min-height:58px;border:1px solid #4d6a73;border-radius:6px;background:#0e2f3a;color:#dbe5e4;font:500 15px/1.15 I,sans-serif;cursor:pointer}.chips b{display:block;font:500 24px/1 C,Georgia,serif;color:#fff}.chips [aria-pressed=true]{background:#f2a900;color:#1f1500;border-color:#f2a900}.chips [aria-pressed=true] b{color:#1f1500}
+label{display:block;margin-top:18px;font-weight:600}input{display:block;width:100%;min-height:50px;margin-top:6px;padding:10px 14px;font:17px I,sans-serif;background:#04141b;color:#fff;border:1px solid #6d8a92;border-radius:5px}
+.btn{display:block;margin-top:24px;padding:18px;text-align:center;background:#f2a900;color:#1f1500;font-weight:600;border-radius:5px;text-decoration:none}.s{font-size:15px;text-align:center}[hidden]{display:none!important}:focus-visible{outline:2px solid #ffd36b;outline-offset:3px}
 a{color:#ffd36b;text-underline-offset:.3em}footer{text-align:center;padding:0 20px 40px}html[lang=fr] .en,html:not([lang=fr]) .fr{display:none}
 </style></head><body>
 <header><img src="../light/bakery_on.jpg" alt=""><div><h1><span class="en">Choose your three best times.</span><span class="fr" lang="fr">Choisissez vos trois moments.</span></h1><p id="who"></p></div></header>
-<main><iframe id="f" title="Choose your three times / Choisissez vos trois moments"></iframe></main>
+<main><div id="slots" aria-live="polite"></div>
+<section id="pick"><h2><span class="en">Which day?</span><span class="fr" lang="fr">Quel jour?</span></h2><div id="days" class="chips"></div><div id="hh" hidden><h2><span class="en">At what time?</span><span class="fr" lang="fr">À quelle heure?</span></h2><div id="hours" class="chips"></div></div></section>
+<section id="you" hidden><label><span class="en">Your shop</span><span class="fr" lang="fr">Votre commerce</span><input id="shop" maxlength="60" autocomplete="organization"></label><label><span class="en">Your name</span><span class="fr" lang="fr">Votre nom</span><input id="name" maxlength="50" autocomplete="name"></label>
+<a id="sms" class="btn"><span class="en">Send by text</span><span class="fr" lang="fr">Envoyer par texto</span></a><p id="after" hidden><span class="en">Your message is ready in your phone. Press send, and we will confirm one of your times.</span><span class="fr" lang="fr">Votre message est prêt dans votre téléphone. Appuyez sur envoyer, et nous confirmerons un de vos moments.</span></p><p class="s"><a id="mail"><span class="en">Or send by email</span><span class="fr" lang="fr">Ou envoyer par courriel</span></a></p><p class="s"><span class="en">Used only to arrange your visit.</span><span class="fr" lang="fr">Sert seulement à organiser votre visite.</span> <a href="../privacy.html"><span class="en">Privacy</span><span class="fr" lang="fr">Confidentialité</span></a></p></section></main>
 <footer><span class="en">You prefer to talk?</span><span class="fr" lang="fr">Vous préférez parler?</span> <a href="tel:+16133011271">613-301-1271</a></footer>
 <script>
 {const q=new URLSearchParams(location.hash.slice(1)),by={nebsi:'Nebsi',salar:'Salar'}[q.get('by')]||'',shop=(q.get('shop')||'').slice(0,60),fr=/^fr/.test(navigator.language);
 if(fr)document.documentElement.lang='fr';
 document.getElementById('who').textContent=fr?(by||'Luciole Studio')+' viendra à votre commerce.':(by||'Luciole Studio')+' will come to your shop.';
-document.getElementById('f').src='https://tally.so/embed/jeL4Vx?'+new URLSearchParams({alignLeft:1,hideTitle:1,dynamicHeight:1,partner:by||'studio',shop});
-addEventListener('message',e=>{if(e.origin!=='https://tally.so')return;try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;const h=d?.payload?.height||d?.height;if(h>200&&h<6000)document.getElementById('f').style.height=h+'px';if(String(d?.event||'').includes('FormSubmitted'))document.querySelector('main').scrollIntoView({behavior:'smooth'})}catch(x){}})}
+const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0'),T=[];let D=null;$('shop').value=shop;
+const day=(d,o)=>new Date(d+'T12:00').toLocaleDateString(fr?'fr-CA':'en-CA',o),hr=h=>fr?h+' h':new Date(2000,0,1,h).toLocaleTimeString('en-CA',{hour:'numeric'}).replace(/\./g,'').toUpperCase();
+const full=t=>day(t.d,{weekday:'long',month:'long',day:'numeric'})+(fr?', ':', ')+hr(t.h);
+$('days').innerHTML=Array.from({length:12},(_,i)=>{const d=new Date;d.setDate(d.getDate()+i+1);const v=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());return `<button type="button" data-d="${v}">${day(v,{weekday:'short'})}<b>${d.getDate()}</b></button>`}).join('');
+$('hours').innerHTML=[9,10,11,12,13,14,15,16,17,18,19,20].map(h=>`<button type="button" data-h="${h}">${hr(h)}</button>`).join('');
+function draw(){$('slots').innerHTML=[0,1,2].map(i=>T[i]?`<button type="button" class="on" data-x="${i}" aria-label="${full(T[i])}. ${fr?'Retirer':'Remove'}">${day(T[i].d,{weekday:'short',month:'short',day:'numeric'})}<b>${hr(T[i].h)}</b></button>`:`<button type="button" disabled>${i+1}</button>`).join('');
+ document.querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===D));$('hh').hidden=!D;$('pick').hidden=T.length===3;$('you').hidden=!T.length;link()}
+function link(){const s=$('shop').value.trim(),n=$('name').value.trim(),m=(fr?'Bonjour Luciole Studio. Mes meilleurs moments':'Hello Luciole Studio. My best times')+(by?(fr?' pour la visite de ':' for a visit from ')+by:'')+':\n'+T.map((t,i)=>(i+1)+'. '+full(t)).join('\n')+'\n'+[s,n].filter(Boolean).join(', ');
+ $('sms').href='sms:+16133011271?&body='+encodeURIComponent(m);$('mail').href='mailto:mn.belkessam@yahoo.com?subject='+encodeURIComponent((fr?'Mes trois moments':'My three times')+(s?', '+s:''))+'&body='+encodeURIComponent(m)}
+$('days').onclick=e=>{const b=e.target.closest('button');if(b){D=b.dataset.d;draw();$('hh').scrollIntoView({behavior:'smooth',block:'nearest'})}};
+$('hours').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=+b.dataset.h;if(!T.some(t=>t.d===D&&t.h===h))T.push({d:D,h});D=null;draw();(T.length===3?$('you'):$('slots')).scrollIntoView({behavior:'smooth',block:'center'})};
+$('slots').onclick=e=>{const b=e.target.closest('[data-x]');if(b){T.splice(+b.dataset.x,1);draw()}};
+$('shop').oninput=$('name').oninput=link;$('sms').onclick=()=>$('after').hidden=false;draw()}
 </script></body></html>
